@@ -1,0 +1,44 @@
+name: Build iOS app
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+
+      - name: Build without signing
+        run: |
+          xcodebuild -version
+          xcodebuild build \
+            -project PocketTest.xcodeproj \
+            -scheme PocketTest \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Package the .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PocketTest.app Payload/
+          zip -qry PocketTest.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketTest-ipa
+          path: PocketTest.ipa
+          if-no-files-found: error
